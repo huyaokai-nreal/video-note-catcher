@@ -1,65 +1,76 @@
-# Video Note Catcher
+# 视频笔记捕手
 
-把抖音、B站等视频链接变成可沉淀的结构化笔记。目标场景：你在手机上刷到有价值的视频，只需要把链接丢给桌面/Feishu/Hermes，系统自动提取标题、作者、简介、字幕/转写文本，并生成摘要、要点、行动项和待复查问题。
+把抖音、B站等视频链接变成可沉淀、可检索、可回看的结构化 Markdown 笔记。
 
-## MVP 使用方式
+目标场景：你在手机上刷到有价值的视频，只需要把分享文本或链接发到飞书聊天窗口；Hermes 在 Mac 上调用本工具，自动提取标题、作者、简介、字幕和时间戳摘要，并按分类保存到本地。
+
+## 使用方式
+
+### 直接处理视频链接
 
 ```bash
 cd /Users/huyaokai/Desktop/workspace/video-note-catcher
-conda run -n hermes python -m pip install -e .
 conda run -n hermes vnote capture "https://www.bilibili.com/video/BV..."
 ```
 
-输出文件默认写到：
-
-```text
-data/notes/YYYY-MM-DD_<platform>_<id>.md
-```
-
-## 当前能力
-
-- 识别 Bilibili / Douyin / YouTube / 通用 URL。
-- 用 `yt-dlp` 抓取视频元数据。
-- 优先使用平台字幕；没有字幕时可下载音频。
-- 如果配置了 OpenAI API key，可转写音频和生成更好的摘要。
-- 未配置 LLM 时，使用本地启发式摘要，保证流程不完全中断。
-
-## 推荐手机工作流
-
-第一阶段先不做 App：
-
-1. 手机上复制视频分享链接。
-2. 发到 Feishu 给 Hermes，例如：`记一下 https://...`。
-3. Hermes 在 Mac 上运行本项目 CLI。
-4. 自动生成 Markdown 笔记，并把摘要回发给你。
-
-后续可升级成：iOS 快捷指令 → 本地 webhook → 本项目。
-
-## Cookie / 登录说明
-
-抖音、B站部分视频需要登录 Cookie。`yt-dlp` 支持从浏览器读取 Cookie，例如：
+### 处理飞书/抖音分享文本
 
 ```bash
-conda run -n hermes vnote capture "URL" --cookies-from-browser chrome
+conda run -n hermes vnote from-text "7.69 复制打开抖音，看看【作者的作品】... https://v.douyin.com/FC1DKi_BcXI/ x@F.uS"
 ```
 
-如果平台反爬严格，系统会保留失败原因，不会假装成功。
-
-
-## 已确认的使用约束
-
-- 入口：用户会直接把视频链接发到飞书聊天窗口。
-- 存储：提取后的内容要分类保存在 Mac 本地，避免后续管理混乱。
-- 笔记阅读体验：Markdown 打开后，标题下面优先展示“一句话总结”和“分点摘要”。
-- 内容假设：用户一般不会发送没有字幕的视频；MVP 优先处理平台字幕，不把无字幕转写作为默认路径。
-
-## 分类保存规则
+## 输出位置
 
 默认目录结构：
 
 ```text
 data/notes/<category>/<YYYY-MM>/YYYY-MM-DD_<platform>_<id>.md
 ```
+
+示例：
+
+```text
+data/notes/ai-tech/2026-05/2026-05-13_douyin_123456.md
+data/notes/learning/2026-05/2026-05-13_bilibili_BVxxxx.md
+```
+
+## 笔记结构
+
+打开 Markdown 后，最上方会直接看到：
+
+```markdown
+# 视频标题
+
+原视频：https://...
+
+## 一句话总结
+
+...
+
+## 分点摘要
+
+- [00:12](https://...t=12) 这一段讲了什么
+- [01:35](https://...t=95) 这一段讲了什么
+
+## Key Takeaways
+
+...
+```
+
+分点摘要会尽量带上视频时间戳和跳转链接，方便你对照原视频回看某一章节。
+
+说明：B站和 YouTube 的网页端时间跳转支持较稳定；抖音网页端对精确时间跳转支持不稳定，本工具会保留原链接并附带时间片段，后续根据实际效果再适配。
+
+## 当前能力
+
+- 识别 Bilibili / Douyin / YouTube / 通用 URL。
+- 支持从飞书消息、抖音分享口令中提取第一个 HTTP 链接。
+- 用 `yt-dlp` 抓取视频元数据。
+- 优先使用平台字幕，并解析字幕时间戳。
+- 按内容关键词自动分类保存，也支持手动指定分类。
+- 默认不处理无字幕视频；必要时可用 `--transcribe` 尝试音频转写。
+
+## 分类规则
 
 `category` 默认由标题、简介和字幕关键词粗分类，也可以手动指定：
 
@@ -76,6 +87,16 @@ conda run -n hermes vnote capture "URL" --category ai-tech
 - `work-productivity`：效率、工作、管理、写作等
 - `culture`：历史、文学、电影、音乐等
 - `uncategorized`：无法判断时的兜底分类
+
+## Cookie / 登录说明
+
+抖音、B站部分视频可能需要登录 Cookie。`yt-dlp` 支持从浏览器读取 Cookie，例如：
+
+```bash
+conda run -n hermes vnote capture "URL" --cookies-from-browser chrome
+```
+
+如果平台反爬严格，系统会保留失败原因，不会假装成功。
 
 ## 飞书入口预期
 

@@ -48,10 +48,18 @@ class VideoMetadata:
 
 
 @dataclass
+class SubtitleSegment:
+    start: float
+    text: str
+    end: float | None = None
+
+
+@dataclass
 class Transcript:
     text: str = ""
     source: str = "none"
     language: str = ""
+    segments: list[SubtitleSegment] = field(default_factory=list)
 
     @property
     def available(self) -> bool:

@@ -5,9 +5,11 @@ import os
 import re
 from pathlib import Path
 
-from .models import Transcript
+from .models import SubtitleSegment, Transcript
 
-_TIME_RE = re.compile(r"^\d{1,2}:\d{2}:\d{2}[,.]\d{3}\s+-->\s+")
+_TIME_RE = re.compile(
+    r"^(?P<start>\d{1,2}:\d{2}:\d{2}[,.]\d{3})\s+-->\s+(?P<end>\d{1,2}:\d{2}:\d{2}[,.]\d{3})"
+)
 _TAG_RE = re.compile(r"<[^>]+>")
 
 
@@ -19,35 +21,73 @@ def parse_subtitle_file(path: Path) -> Transcript:
 
 
 def _parse_text_subtitle(path: Path) -> Transcript:
-    lines: list[str] = []
+    segments: list[SubtitleSegment] = []
+    current_start: float | None = None
+    current_end: float | None = None
+    current_lines: list[str] = []
+
+    def flush() -> None:
+        nonlocal current_start, current_end, current_lines
+        if current_start is None or not current_lines:
+            current_lines = []
+            return
+        text = " ".join(current_lines).strip()
+        if text:
+            segments.append(SubtitleSegment(start=current_start, end=current_end, text=text))
+        current_start = None
+        current_end = None
+        current_lines = []
+
     for raw in path.read_text(encoding="utf-8", errors="ignore").splitlines():
         line = raw.strip()
-        if not line or line.upper() == "WEBVTT" or line.isdigit() or _TIME_RE.match(line):
+        if not line or line.upper() == "WEBVTT" or line.isdigit():
+            if not line:
+                flush()
+            continue
+        match = _TIME_RE.match(line)
+        if match:
+            flush()
+            current_start = _parse_timestamp(match.group("start"))
+            current_end = _parse_timestamp(match.group("end"))
             continue
         line = _TAG_RE.sub("", line).strip()
         if line:
-            lines.append(line)
-    return Transcript(text="\n".join(_dedupe_adjacent(lines)), source=str(path), language=_guess_language_from_name(path.name))
+            current_lines.append(line)
+    flush()
+
+    segments = _dedupe_adjacent_segments(segments)
+    text = "\n".join(segment.text for segment in segments)
+    return Transcript(text=text, source=str(path), language=_guess_language_from_name(path.name), segments=segments)
 
 
 def _parse_json3(path: Path) -> Transcript:
     data = json.loads(path.read_text(encoding="utf-8"))
-    lines: list[str] = []
+    segments: list[SubtitleSegment] = []
     for event in data.get("events", []):
         parts = event.get("segs") or []
         text = "".join(part.get("utf8", "") for part in parts).strip()
         if text:
-            lines.append(text)
-    return Transcript(text="\n".join(_dedupe_adjacent(lines)), source=str(path), language=_guess_language_from_name(path.name))
+            start = float(event.get("tStartMs") or 0) / 1000
+            duration = event.get("dDurationMs")
+            end = start + float(duration) / 1000 if duration is not None else None
+            segments.append(SubtitleSegment(start=start, end=end, text=text))
+    segments = _dedupe_adjacent_segments(segments)
+    text = "\n".join(segment.text for segment in segments)
+    return Transcript(text=text, source=str(path), language=_guess_language_from_name(path.name), segments=segments)
 
 
-def _dedupe_adjacent(lines: list[str]) -> list[str]:
-    out: list[str] = []
+def _parse_timestamp(value: str) -> float:
+    hours, minutes, seconds = value.replace(",", ".").split(":")
+    return int(hours) * 3600 + int(minutes) * 60 + float(seconds)
+
+
+def _dedupe_adjacent_segments(segments: list[SubtitleSegment]) -> list[SubtitleSegment]:
+    out: list[SubtitleSegment] = []
     last = None
-    for line in lines:
-        if line != last:
-            out.append(line)
-        last = line
+    for segment in segments:
+        if segment.text != last:
+            out.append(segment)
+        last = segment.text
     return out
 
 
