@@ -1,0 +1,24 @@
+[project]
+name = "video-note-catcher"
+version = "0.1.0"
+description = "Turn Douyin/Bilibili/video links into structured notes."
+requires-python = ">=3.10"
+dependencies = [
+  "yt-dlp>=2025.1.15",
+  "openai>=1.0.0",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8.0"]
+local-transcribe = ["faster-whisper>=1.0.0"]
+
+[project.scripts]
+vnote = "video_note_catcher.app:main"
+
+[tool.setuptools.packages.find]
+include = ["video_note_catcher*"]
+exclude = ["data*", "tests*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]

@@ -1,0 +1,11 @@
+__pycache__/
+*.pyc
+.pytest_cache/
+*.egg-info/
+data/cache/
+data/inbox/*.mp3
+data/inbox/*.m4a
+data/inbox/*.mp4
+data/inbox/*.webm
+data/inbox/*.part
+.env
