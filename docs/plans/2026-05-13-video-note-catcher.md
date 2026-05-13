@@ -80,3 +80,18 @@ Expected: all tests pass.
 2. iOS Shortcut: share sheet sends URL to a local webhook exposed by the Mac.
 3. Obsidian sync: output notes directly into an Obsidian vault folder.
 4. Memory integration: persist key facts into Hermes memory or AI glasses memory store.
+
+
+## 2026-05-13 User Decisions
+
+1. User will send video links directly into the Feishu chat window.
+2. Extracted notes must be categorized on the Mac to avoid management chaos.
+3. The note must start with a one-sentence summary and bullet summary so the value is visible immediately after opening the Markdown file.
+4. User usually will not send videos without subtitles; subtitle-first extraction is the default path.
+
+## Immediate Follow-up Tasks
+
+1. Add category classifier and category/month output folders.
+2. Add CLI `--category` override.
+3. Change note renderer to put `一句话总结` and `分点摘要` before metadata.
+4. Add `from-text` command that extracts the first URL from a Feishu message.

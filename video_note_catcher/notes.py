@@ -4,8 +4,9 @@ import re
 from datetime import datetime
 from pathlib import Path
 
+from .categories import normalize_category
 from .models import Transcript, VideoMetadata
-from .summarizer import key_takeaways, local_summary
+from .summarizer import key_takeaways, local_summary, one_sentence_summary
 
 
 def safe_slug(value: str, fallback: str = "video") -> str:
@@ -13,7 +14,9 @@ def safe_slug(value: str, fallback: str = "video") -> str:
     return value[:80] or fallback
 
 
-def render_note(metadata: VideoMetadata, transcript: Transcript) -> str:
+def render_note(metadata: VideoMetadata, transcript: Transcript, category: str | None = None) -> str:
+    category = normalize_category(category, metadata, transcript)
+    headline = one_sentence_summary(transcript.text, metadata.title)
     summary = local_summary(transcript.text)
     takeaways = key_takeaways(transcript.text)
     now = datetime.now().isoformat(timespec="seconds")
@@ -29,10 +32,22 @@ def render_note(metadata: VideoMetadata, transcript: Transcript) -> str:
 
     return f"""# {metadata.title}
 
-> Captured at: {now}
+## 一句话总结
+
+{headline}
+
+## 分点摘要
+
+{summary}
+
+## Key Takeaways
+
+{takeaways_md}
 
 ## Source
 
+- Category: {category}
+- Captured at: {now}
 - Platform: {metadata.platform}
 - URL: {source_url}
 - Original shared URL: {metadata.url}
@@ -45,18 +60,9 @@ def render_note(metadata: VideoMetadata, transcript: Transcript) -> str:
 
 {description or "暂无简介。"}
 
-## Summary
-
-{summary}
-
-## Key Takeaways
-
-{takeaways_md}
-
 ## Action Items / Follow-up
 
 - [ ] 判断这条内容是否值得沉淀进长期知识库。
-- [ ] 如果只有元数据没有字幕，补充音频转写。
 - [ ] 如果内容和当前项目有关，提炼成项目任务或灵感。
 
 ## Transcript
@@ -70,11 +76,14 @@ def render_note(metadata: VideoMetadata, transcript: Transcript) -> str:
 """
 
 
-def write_note(metadata: VideoMetadata, transcript: Transcript, notes_dir: Path) -> Path:
-    notes_dir.mkdir(parents=True, exist_ok=True)
+def write_note(metadata: VideoMetadata, transcript: Transcript, notes_dir: Path, category: str | None = None) -> Path:
+    category = normalize_category(category, metadata, transcript)
+    month = datetime.now().strftime("%Y-%m")
+    target_dir = notes_dir / category / month
+    target_dir.mkdir(parents=True, exist_ok=True)
     date = datetime.now().strftime("%Y-%m-%d")
     identity = metadata.video_id or safe_slug(metadata.title)
     filename = f"{date}_{metadata.platform}_{safe_slug(identity)}.md"
-    path = notes_dir / filename
-    path.write_text(render_note(metadata, transcript), encoding="utf-8")
+    path = target_dir / filename
+    path.write_text(render_note(metadata, transcript, category), encoding="utf-8")
     return path
